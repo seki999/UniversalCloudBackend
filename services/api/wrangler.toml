@@ -33,3 +33,19 @@ QUOTA_MAX_DAILY_READS = "40000"
 QUOTA_MAX_DAILY_WRITES = "16000"
 QUOTA_MAX_DAILY_EMAILS = "80"
 QUOTA_MAX_DAILY_API_REQUESTS = "80000"
+
+[[ratelimits]]
+name = "API_RATE_LIMIT"
+namespace_id = "1011"
+
+[ratelimits.simple]
+limit = 120
+period = 60
+
+[[ratelimits]]
+name = "AUTH_RATE_LIMIT"
+namespace_id = "1012"
+
+[ratelimits.simple]
+limit = 10
+period = 60

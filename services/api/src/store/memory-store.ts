@@ -175,7 +175,10 @@ export class MemoryDataStore implements DataStore {
   }
 
   async saveDevice(device: TrustedDeviceRecord): Promise<void> {
-    this.devices.set(this.deviceKey(device.userId, device.deviceId), clone(device));
+    const key = this.deviceKey(device.userId, device.deviceId);
+    const current = this.devices.get(key);
+    if (current?.status === "REVOKED" || current?.revokedAt) return;
+    this.devices.set(key, clone(device));
   }
 
   async listDevicesByUser(userId: string): Promise<TrustedDeviceRecord[]> {
@@ -208,8 +211,16 @@ export class MemoryDataStore implements DataStore {
     return null;
   }
 
-  async saveSession(session: SessionRecord): Promise<void> {
-    this.sessions.set(session.sessionId, clone(session));
+  async saveSession(session: SessionRecord, expectedRefreshHash?: string): Promise<boolean> {
+    const current = this.sessions.get(session.sessionId);
+    if (current?.status === "REVOKED" || current?.revokedAt) return false;
+    if (current?.status === "EXPIRED" && session.status === "ACTIVE") return false;
+    if (expectedRefreshHash !== undefined && current?.refreshTokenHash !== expectedRefreshHash) return false;
+    const saved = current && expectedRefreshHash === undefined
+      ? { ...session, accessTokenHash: current.accessTokenHash, refreshTokenHash: current.refreshTokenHash }
+      : session;
+    this.sessions.set(session.sessionId, clone(saved));
+    return true;
   }
 
   async listSessionsByUser(userId: string): Promise<SessionRecord[]> {

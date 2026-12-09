@@ -17,7 +17,7 @@
 | 运行环境 | Node.js 24.20.0、pnpm 9.15.9、OpenJDK 17、工作区 Firebase CLI 13.35.1。Wrangler、clasp 和 gh 不可用 |
 | 类型和构建 | 工作区类型检查及全量构建通过，后续 Firestore 改动重新通过 API 构建和类型检查 |
 | ESLint | 基线 0 错误、9 条测试警告 |
-| 测试 | 15 通过、3 跳过。包括内存业务集成及模拟 Firestore 条件写入冲突测试 |
+| 测试 | 16 通过、3 跳过。包括内存业务集成及模拟 Firestore 条件写入冲突测试 |
 | Firestore Emulator 和 Rules | Emulator Hub 超时，直接运行 Java JAR 时本机回环连接被系统拒绝。3 项相关测试未执行 |
 | Playwright E2E | WebServer 未通过就绪检查，未获得测试结果。Node 回环探测返回 EACCES |
 | Secret Scan | 项目扫描通过，0 项发现。仓库初始没有可扫描的提交历史 |
@@ -27,20 +27,20 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| Firebase Project ID、套餐 | Firebase CLI 无登录会话，未确认或创建项目。目标 Spark |
-| Firestore 区域 | 目标东京 asia-northeast1，未创建数据库或部署规则及索引 |
+| Firebase Project ID、套餐 | 已通过 Firebase 控制台创建 universal-cloud-backend，确认 Spark 免费套餐。CLI 项目查询受 DNS 限制 |
+| Firestore 区域 | 已创建东京 asia-northeast1 默认数据库，生产默认拒绝规则生效。项目规则及索引尚未发布 |
 | Firebase Hosting、管理后台、登录中心 | 未部署，尚无 URL |
 | Backend API | 未部署，尚无 URL。Workers 真实运行兼容性待验证 |
-| Apps Script、Hotmail OTP | 未部署，未发信。管理员账号及真实邮箱验收待完成 |
-| GitHub | https://github.com/seki999/UniversalCloudBackend 已确认，现有公开空仓库。工作区 .git 无写权限，GitHub 域名解析失败，未提交或推送 |
+| Apps Script、Hotmail OTP | 已创建 Apps Script 邮件中继项目，尚未发布脚本或发信。管理员账号及真实邮箱验收待完成 |
+| GitHub | https://github.com/seki999/UniversalCloudBackend 已确认，现有公开仓库。工作区 .git 元数据只读 |
 | SDK | 源码版本 1.0.0，已构建，尚无正式下载链接 |
 | 正式安全及业务场景 | 全部待验收 |
 
 ## 上线前仍需处理
 
 - Firebase Hosting 与 Workers 的默认域名分属不同站点。可信设备流程依赖 API 的 HttpOnly Cookie，须采用经过浏览器验证的同站架构或顶层登录流程。前端构建原有配置缺失时会回退到本地 API。
-- Workers 每个请求新建 API 实例，内存限流和估算配额无法跨请求执行；生产还需要持久化的防滥用与额度保护。邮件中继的收件人冷却只覆盖邮件发送。
-- 设备和 Session 一些更新仍以整份记录覆盖，须验证撤销与刷新、活跃时间更新并发时的一致性。Firestore 双写及列表扫描也须结合 Spark 额度复核。
+- 已配置 Workers 按来源 IP 的边缘限流，仍需实际部署验证。现有估算额度缺少全局跨请求计数。邮件中继的收件人冷却只覆盖邮件发送。
+- 设备和 Session 使用 Firestore 批量条件写，刷新需要匹配旧刷新令牌摘要，并增加了并发撤销回归测试。真实 Firestore 验证及 Spark 额度复核待完成。
 - 云端授权需要可访问外网和 OAuth 的环境，管理员 Hotmail 地址需要本人提供。等生产前置条件满足后，逐项记录用户指定的安全和业务验收结果。
 
 Spark 的 Firestore 免费额度包括每日 50,000 次读取、20,000 次写入、20,000 次删除以及 1 GiB 存储。Workers Free 每日为 100,000 请求。普通 Google 账号的邮件额度以 Apps Script 配额页面及实际 MailApp 剩余额度为准。
@@ -50,4 +50,5 @@ Spark 的 Firestore 免费额度包括每日 50,000 次读取、20,000 次写入
 - https://developers.google.com/apps-script/guides/services/quotas
 
 接入方式见 [INTEGRATION.md](INTEGRATION.md) 和 [WEBSITE_INTEGRATION_PROMPT.md](WEBSITE_INTEGRATION_PROMPT.md)。
+
 

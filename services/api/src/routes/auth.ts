@@ -806,6 +806,12 @@ export function createAuthRoutes(): Hono<AppEnv> {
       throw new AppError(403, "FORBIDDEN", "User account is not active");
     }
 
+    deps.quota.consumeReads(1);
+    const device = await deps.store.getDevice(session.userId, session.deviceId);
+    if (!device || device.status === "REVOKED" || device.revokedAt) {
+      throw new AppError(401, "SESSION_REVOKED", "Session device is no longer active");
+    }
+
     // Rotate access & refresh tokens
     const newRefreshToken = generateSecureToken(32);
     const newAccessToken = await signAccessToken(
@@ -833,7 +839,9 @@ export function createAuthRoutes(): Hono<AppEnv> {
     session.lastActiveAt = nowIso;
 
     deps.quota.consumeWrites(1);
-    await deps.store.saveSession(session);
+    if (!await deps.store.saveSession(session, refreshHash)) {
+      throw new AppError(401, "SESSION_REVOKED", "Session was revoked or already refreshed");
+    }
 
     setCookie(c, COOKIE_SESSION_TOKEN, newAccessToken, {
       httpOnly: true,

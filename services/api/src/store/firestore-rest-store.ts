@@ -225,6 +225,42 @@ export class FirestoreRestDataStore implements DataStore {
     throw new Error("Firestore document changed repeatedly during conditional update");
   }
 
+  private async commitMirroredRecord<T extends object>(
+    primary: string,
+    mirror: string,
+    merge: (current: T | null) => T | null,
+  ): Promise<boolean> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const current = await this.getDocument(primary);
+      const next = merge(current ? decodeDoc<T>(current) : null);
+      if (!next) return false;
+      if (current && !current.updateTime) throw new Error("Missing Firestore document update time");
+
+      const prefix = this.baseUrl.split("/v1/")[1];
+      const update = (path: string) => ({
+        ...encodeDoc(next),
+        name: prefix + "/" + path.split("/").map(decodeURIComponent).join("/"),
+      });
+      const response = await this.fetchFn(this.baseUrl + ":commit", {
+        method: "POST",
+        headers: { Authorization: await this.getAuthHeader(), "Content-Type": "application/json" },
+        body: JSON.stringify({ writes: [
+          {
+            update: update(primary),
+            currentDocument: current ? { updateTime: current.updateTime } : { exists: false },
+          },
+          { update: update(mirror) },
+        ] }),
+      });
+      if (response.ok) return true;
+      const failure = (await response.json().catch(() => null)) as { error?: { status?: string } } | null;
+      if (!["FAILED_PRECONDITION", "ABORTED", "ALREADY_EXISTS"].includes(failure?.error?.status ?? "")) {
+        throw new Error("Firestore mirrored write failed: HTTP " + response.status);
+      }
+    }
+    throw new Error("Firestore record changed repeatedly during conditional update");
+  }
+
   private async setDoc(docPath: string, data: object): Promise<void> {
     const auth = await this.getAuthHeader();
     const res = await this.fetchFn(`${this.baseUrl}/${docPath}`, {
@@ -362,13 +398,11 @@ export class FirestoreRestDataStore implements DataStore {
   }
 
   async saveDevice(device: TrustedDeviceRecord): Promise<void> {
-    await Promise.all([
-      this.setDoc(
-        `users/${encodeDocId(device.userId)}/devices/${encodeDocId(device.deviceId)}`,
-        device
-      ),
-      this.setDoc(`trustedDevices/${encodeDocId(device.deviceId)}`, device),
-    ]);
+    await this.commitMirroredRecord<TrustedDeviceRecord>(
+      "trustedDevices/" + encodeDocId(device.deviceId),
+      "users/" + encodeDocId(device.userId) + "/devices/" + encodeDocId(device.deviceId),
+      (current) => current?.revokedAt || current?.status === "REVOKED" ? null : device,
+    );
   }
 
   async listDevicesByUser(userId: string): Promise<TrustedDeviceRecord[]> {
@@ -398,14 +432,25 @@ export class FirestoreRestDataStore implements DataStore {
     return all.find((s) => s.refreshTokenHash === refreshHash) ?? null;
   }
 
-  async saveSession(session: SessionRecord): Promise<void> {
-    await Promise.all([
-      this.setDoc(`sessions/${encodeDocId(session.sessionId)}`, session),
-      this.setDoc(
-        `users/${encodeDocId(session.userId)}/sessions/${encodeDocId(session.sessionId)}`,
-        session
-      ),
-    ]);
+  async saveSession(session: SessionRecord, expectedRefreshHash?: string): Promise<boolean> {
+    return this.commitMirroredRecord<SessionRecord>(
+      "sessions/" + encodeDocId(session.sessionId),
+      "users/" + encodeDocId(session.userId) + "/sessions/" + encodeDocId(session.sessionId),
+      (current) => {
+        if (current?.status === "REVOKED" || current?.revokedAt) return null;
+        if (expectedRefreshHash !== undefined) {
+          return current?.status === "ACTIVE" && current.refreshTokenHash === expectedRefreshHash
+            ? session : null;
+        }
+        if (!current) return session;
+        if (current.status === "EXPIRED" && session.status === "ACTIVE") return null;
+        return {
+          ...session,
+          accessTokenHash: current.accessTokenHash,
+          refreshTokenHash: current.refreshTokenHash,
+        };
+      },
+    );
   }
 
   async listSessionsByUser(userId: string): Promise<SessionRecord[]> {

@@ -293,18 +293,23 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
     throw new AppError(403, "FORBIDDEN", "User account is disabled or locked");
   }
 
+  deps.quota.consumeReads(1);
+  const dev = await deps.store.getDevice(user.uid, session.deviceId);
+  if (!dev || dev.status === "REVOKED" || dev.revokedAt) {
+    throw new AppError(401, "SESSION_REVOKED", "Session device is no longer active");
+  }
+
   // Throttle session & device lastActiveAt writes (at most once every 60 seconds to save Spark quota)
   const lastActiveMs = Date.parse(session.lastActiveAt);
   if (nowDate.getTime() - lastActiveMs >= 60_000) {
     const nowIso = nowDate.toISOString();
     session.lastActiveAt = nowIso;
     deps.quota.consumeWrites(1);
-    await deps.store.saveSession(session);
-    const dev = await deps.store.getDevice(user.uid, session.deviceId);
-    if (dev && dev.status !== "REVOKED") {
-      dev.lastActiveAt = nowIso;
-      await deps.store.saveDevice(dev);
+    if (!await deps.store.saveSession(session)) {
+      throw new AppError(401, "SESSION_REVOKED", "Session is no longer active");
     }
+    dev.lastActiveAt = nowIso;
+    await deps.store.saveDevice(dev);
   }
 
   c.set("auth", { user, session, authMethod });

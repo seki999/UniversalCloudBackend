@@ -63,7 +63,7 @@ export interface DataStore {
   // Sessions
   getSession(sessionId: string): Promise<SessionRecord | null>;
   findSessionByRefreshHash(refreshHash: string): Promise<SessionRecord | null>;
-  saveSession(session: SessionRecord): Promise<void>;
+  saveSession(session: SessionRecord, expectedRefreshHash?: string): Promise<boolean>;
   listSessionsByUser(userId: string): Promise<SessionRecord[]>;
   listAllSessions(limit: number, cursor?: string): Promise<PaginatedResult<SessionRecord>>;
 

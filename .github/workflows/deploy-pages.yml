@@ -1,0 +1,67 @@
+name: Deploy Frontends & Docs to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck && pnpm lint && pnpm test:unit && pnpm test:integration
+
+      - name: Build Shared Packages & SDK
+        run: pnpm --filter @ucb/shared-types build && pnpm --filter @ucb/validation build && pnpm --filter @ucb/auth-core build && pnpm --filter @ucb/sdk build && pnpm --filter @ucb/ui-components build
+
+      - name: Build Admin Web, Auth Web, Demo Web
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_AUTH_WEB_URL: ${{ vars.VITE_AUTH_WEB_URL }}
+          VITE_ADMIN_WEB_URL: ${{ vars.VITE_ADMIN_WEB_URL }}
+          VITE_DEMO_WEB_URL: ${{ vars.VITE_DEMO_WEB_URL }}
+        run: |
+          VITE_BASE_PATH=./ pnpm --filter @ucb/admin-web build
+          VITE_BASE_PATH=./ pnpm --filter @ucb/auth-web build
+          VITE_BASE_PATH=./ pnpm --filter @ucb/demo-web build
+
+      - name: Assemble GitHub Pages Site (Admin + Auth + Demo + SDK + OpenAPI)
+        run: |
+          mkdir -p _site/admin _site/auth _site/demo _site/sdk _site/openapi
+          cp -r apps/admin-web/dist/* _site/admin/
+          cp -r apps/auth-web/dist/* _site/auth/
+          cp -r apps/demo-web/dist/* _site/demo/
+          cp -r packages/sdk/dist/* _site/sdk/
+          cp docs/api/openapi.yaml _site/openapi/openapi.yaml
+          printf '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./admin/"></head><body><a href="./admin/">Admin Console</a> | <a href="./auth/">Auth Center</a> | <a href="./demo/">Demos</a></body></html>' > _site/index.html
+
+      - name: Scan Built Artifacts for Accidental Secrets
+        run: pnpm scan:secrets
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

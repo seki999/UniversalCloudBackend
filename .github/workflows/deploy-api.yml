@@ -1,0 +1,67 @@
+name: Controlled Production Deploy (API & Firebase Rules)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deploy target"
+        required: true
+        type: choice
+        options:
+          - api-cloudflare-workers
+          - firebase-rules-and-indexes
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-api:
+    if: ${{ inputs.target == 'api-cloudflare-workers' }}
+    runs-on: ubuntu-latest
+    # Requires manual approval configured in GitHub Repository -> Settings -> Environments -> production
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck && pnpm lint && pnpm test:unit && pnpm test:integration
+      - run: pnpm audit --prod --audit-level=high
+      - run: pnpm build
+      - run: pnpm scan:secrets
+      - name: Deploy API to Cloudflare Workers Free
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --config services/api/wrangler.toml
+
+  deploy-firebase-rules:
+    if: ${{ inputs.target == 'firebase-rules-and-indexes' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck && pnpm lint && pnpm test:unit && pnpm test:integration
+      - run: pnpm audit --prod --audit-level=high
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm exec firebase emulators:exec --project demo-universal-cloud-backend --config firebase/firebase.json --only firestore "pnpm test"
+      - name: Deploy Firestore Rules & Indexes Only (Never upgrades billing plan)
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: pnpm exec firebase deploy --config firebase/firebase.json --only firestore:rules,firestore:indexes --project "${{ secrets.FIREBASE_PROJECT_ID }}"

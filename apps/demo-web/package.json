@@ -1,0 +1,24 @@
+{
+  "name": "@ucb/demo-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5175 --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --port 5175 --host 127.0.0.1",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@ucb/sdk": "workspace:*",
+    "@ucb/shared-types": "workspace:*",
+    "@ucb/ui-components": "workspace:*",
+    "element-plus": "^2.9.6",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "vite": "^6.2.2",
+    "vue-tsc": "^2.2.8"
+  }
+}

@@ -1,0 +1,32 @@
+import { expect, it, vi } from "vitest";
+import { FirestoreRestDataStore } from "@ucb/api";
+
+it("rejects a second SSO code redemption when another Worker updates Firestore first", async () => {
+  const originalTime = "2026-12-10T00:00:00.000001Z";
+  const usedAt = "2026-12-10T00:00:10.000Z";
+  const document = {
+    updateTime: originalTime,
+    fields: {
+      usedAt: { nullValue: null },
+      expiresAt: { stringValue: "2026-12-10T00:01:00.000Z" },
+    },
+  };
+  const fetchImpl = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(document))
+    .mockResolvedValueOnce(Response.json({ error: { status: "FAILED_PRECONDITION" } }, { status: 400 }))
+    .mockResolvedValueOnce(Response.json({
+      ...document,
+      fields: { ...document.fields, usedAt: { stringValue: usedAt } },
+    }));
+  const store = new FirestoreRestDataStore({
+    projectId: "demo-universal-cloud-backend",
+    emulatorHost: "127.0.0.1:8080",
+    fetchImpl,
+  });
+
+  await expect(store.consumeSsoCode("test-code", usedAt)).resolves.toBeNull();
+  expect(fetchImpl).toHaveBeenCalledTimes(3);
+  const [url, options] = fetchImpl.mock.calls[1];
+  expect(new URL(String(url)).searchParams.get("currentDocument.updateTime")).toBe(originalTime);
+  expect(options?.method).toBe("PATCH");
+});

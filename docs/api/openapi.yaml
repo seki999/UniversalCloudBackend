@@ -1,0 +1,503 @@
+openapi: 3.1.0
+info:
+  title: UniversalCloudBackend API
+  version: 1.0.0
+  description: >
+    通用、零费用、安全的多应用云后台统一 REST API。
+    所有受保护接口强制执行服务端 Session 校验、两阶段邮箱验证（或 30 天可信设备凭证）、
+    用户状态校验、应用状态校验与 RBAC 权限校验。所有时间字段统一使用 UTC ISO-8601 格式。
+servers:
+  - url: http://127.0.0.1:8787
+    description: Local Development Server
+  - url: https://universal-cloud-backend-api.your-subdomain.workers.dev
+    description: Cloudflare Workers Free Production
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: ucb_session
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: {}
+    ApiResponse:
+      type: object
+      required: [success, requestId, timestamp]
+      properties:
+        success: { type: boolean }
+        data: {}
+        error: { $ref: "#/components/schemas/ApiError" }
+        requestId: { type: string }
+        timestamp: { type: string, format: date-time }
+    LoginRequest:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier: { type: string, description: "User ID or Email" }
+        password: { type: string, format: password }
+        appId: { type: string, default: admin-web }
+        deviceName: { type: string }
+    VerifyOtpRequest:
+      type: object
+      required: [challengeId, code]
+      properties:
+        challengeId: { type: string }
+        code: { type: string, pattern: "^\\d{6}$" }
+        trustDevice: { type: boolean, default: false }
+        deviceName: { type: string }
+    LearningActionRequest:
+      type: object
+      required: [itemId]
+      properties:
+        itemId: { type: string }
+        globalItemId: { type: [string, "null"] }
+        itemType:
+          type: string
+          enum: [WORD, SENTENCE, GRAMMAR, ARTICLE, LESSON, KNOWLEDGE, QUESTION, COMMAND, CODE, LAB, NOTE, BOOKMARK, SETTING, CUSTOM]
+        title: { type: string }
+        category: { type: string }
+        tags: { type: array, items: { type: string } }
+        status: { type: string, enum: [NEW, LEARNING, REVIEW, MASTERED] }
+        hidden: { type: boolean }
+        favorite: { type: boolean }
+        progress: { type: number, minimum: 0, maximum: 100 }
+        masteryLevel: { type: integer, minimum: 0, maximum: 5 }
+        note: { type: string }
+        scope: { type: string, enum: [LOCAL, GROUP, GLOBAL], default: LOCAL }
+        groupId: { type: [string, "null"] }
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200": { description: Service healthy }
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Stage 1 Password Login & Trusted Device Check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200": { description: Authenticated via trusted device OR OTP_REQUIRED challenge issued }
+        "401": { description: Invalid credentials }
+  /api/v1/auth/send-otp:
+    post:
+      tags: [Auth]
+      summary: Stage 2A Send 6-digit OTP to server-bound email
+      responses:
+        "200": { description: Verification code sent }
+        "429": { description: 60s resend cooldown, rate limit, or quota exceeded }
+  /api/v1/auth/verify-otp:
+    post:
+      tags: [Auth]
+      summary: Stage 2B Atomic single-use OTP verification & optional 30-day trusted device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VerifyOtpRequest" }
+      responses:
+        "200": { description: Full MFA session established }
+        "401": { description: Invalid OTP }
+        "423": { description: OTP challenge locked after 5 failed attempts }
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate access & refresh tokens for an active Session
+      responses:
+        "200": { description: Tokens rotated }
+        "401": { description: Session revoked or expired }
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      security: [{ BearerAuth: [] }, { SessionCookie: [] }]
+      summary: Revoke current server-side session
+      responses:
+        "200": { description: Logged out }
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      security: [{ BearerAuth: [] }, { SessionCookie: [] }]
+      summary: Return current user, session, device, and CSRF token
+      responses:
+        "200": { description: Authenticated identity context }
+  /api/v1/auth/change-password:
+    post:
+      tags: [Auth]
+      security: [{ BearerAuth: [] }]
+      summary: Change password via Firebase Auth & optionally revoke all devices
+      responses:
+        "200": { description: Password changed }
+  /api/v1/auth/sso/authorize:
+    post:
+      tags: [SSO]
+      security: [{ BearerAuth: [] }]
+      summary: Issue one-time 60s PKCE authorization code after strict redirectUri allowlist validation
+      responses:
+        "200": { description: Redirect URL with code & state }
+        "400": { description: Invalid or unregistered redirectUri }
+  /api/v1/auth/sso/token:
+    post:
+      tags: [SSO]
+      summary: Exchange one-time PKCE authorization code for app-scoped session tokens
+      responses:
+        "200": { description: Session tokens issued }
+
+  /api/v1/devices:
+    get:
+      tags: [Devices]
+      security: [{ BearerAuth: [] }]
+      summary: List user's trusted & historical devices
+      responses:
+        "200": { description: Device list }
+  /api/v1/devices/{deviceId}:
+    patch:
+      tags: [Devices]
+      security: [{ BearerAuth: [] }]
+      summary: Rename a device
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Updated device }
+  /api/v1/devices/{deviceId}/revoke:
+    post:
+      tags: [Devices]
+      security: [{ BearerAuth: [] }]
+      summary: Force logout specific device & revoke its 30-day trust without affecting other devices
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Device and its sessions revoked }
+  /api/v1/devices/revoke-all:
+    post:
+      tags: [Devices]
+      security: [{ BearerAuth: [] }]
+      summary: Revoke all devices (optionally except current)
+      responses:
+        "200": { description: Devices revoked }
+
+  /api/v1/apps:
+    get:
+      tags: [Apps]
+      security: [{ BearerAuth: [] }]
+      summary: List authorized applications
+      responses:
+        "200": { description: Application list }
+    post:
+      tags: [Apps]
+      security: [{ BearerAuth: [] }]
+      summary: Register new application (Admin only)
+      responses:
+        "201": { description: Application created with SDK snippet }
+  /api/v1/apps/{appId}:
+    get:
+      tags: [Apps]
+      security: [{ BearerAuth: [] }]
+      summary: Get application details & SDK integration code
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Application details }
+    patch:
+      tags: [Apps]
+      security: [{ BearerAuth: [] }]
+      summary: Update application config or status (Admin only)
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Application updated }
+    delete:
+      tags: [Apps]
+      security: [{ BearerAuth: [] }]
+      summary: Archive or hard-delete application (Admin only)
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Application archived/deleted }
+
+  /api/v1/apps/{appId}/collections:
+    get:
+      tags: [Data]
+      security: [{ BearerAuth: [] }]
+      summary: List user collections inside an application
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Collection names }
+  /api/v1/apps/{appId}/collections/{collectionId}/records:
+    get:
+      tags: [Data]
+      security: [{ BearerAuth: [] }]
+      summary: Cursor-paginated record query
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: collectionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Paginated records }
+    post:
+      tags: [Data]
+      security: [{ BearerAuth: [] }]
+      summary: Create universal text/JSON record
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: collectionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "201": { description: Record created }
+  /api/v1/apps/{appId}/collections/{collectionId}/records/{recordId}:
+    get:
+      tags: [Data]
+      security: [{ BearerAuth: [] }]
+      summary: Read single record
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: collectionId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: recordId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Single record }
+    patch:
+      tags: [Data]
+      security: [{ BearerAuth: [] }]
+      summary: Update record with optional optimistic lock (expectedVersion)
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: collectionId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: recordId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Record updated }
+        "409": { description: Optimistic lock version conflict }
+    delete:
+      tags: [Data]
+      security: [{ BearerAuth: [] }]
+      summary: Delete record
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: collectionId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: recordId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Record deleted }
+
+  /api/v1/apps/{appId}/progress:
+    get:
+      tags: [Learning]
+      security: [{ BearerAuth: [] }]
+      summary: Fetch learning progress + authorized cross-app shared progress (supports updatedAfter incremental sync)
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Learning progress list }
+    post:
+      tags: [Learning]
+      security: [{ BearerAuth: [] }]
+      summary: Upsert learning progress record
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LearningActionRequest" }
+      responses:
+        "200": { description: Progress saved }
+  /api/v1/apps/{appId}/hidden:
+    get:
+      tags: [Learning]
+      security: [{ BearerAuth: [] }]
+      summary: List hidden items for application
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Hidden items }
+  /api/v1/apps/{appId}/hide:
+    post:
+      tags: [Learning]
+      security: [{ BearerAuth: [] }]
+      summary: Hide item (reversible, preserves original content)
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Item hidden }
+  /api/v1/apps/{appId}/restore:
+    post:
+      tags: [Learning]
+      security: [{ BearerAuth: [] }]
+      summary: Restore hidden item
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Item restored }
+  /api/v1/apps/{appId}/master:
+    post:
+      tags: [Learning]
+      security: [{ BearerAuth: [] }]
+      summary: Mark item mastered or unmastered
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Mastery updated }
+  /api/v1/apps/{appId}/favorite:
+    post:
+      tags: [Learning]
+      security: [{ BearerAuth: [] }]
+      summary: Set favorite flag independently of status & hidden
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Favorite updated }
+  /api/v1/apps/{appId}/progress/batch:
+    post:
+      tags: [Learning]
+      security: [{ BearerAuth: [] }]
+      summary: Batch hide, restore, or status update (up to 100 operations)
+      parameters:
+        - name: appId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Batch completed }
+
+  /api/v1/admin/users:
+    get:
+      tags: [Admin]
+      security: [{ BearerAuth: [] }]
+      summary: List users (Admin only)
+      responses:
+        "200": { description: User list }
+    post:
+      tags: [Admin]
+      security: [{ BearerAuth: [] }]
+      summary: Create user (Admin only)
+      responses:
+        "201": { description: User created }
+  /api/v1/admin/devices:
+    get:
+      tags: [Admin]
+      security: [{ BearerAuth: [] }]
+      summary: List all devices (Admin only)
+      responses:
+        "200": { description: Device list }
+  /api/v1/admin/sessions:
+    get:
+      tags: [Admin]
+      security: [{ BearerAuth: [] }]
+      summary: List all sessions (Admin only)
+      responses:
+        "200": { description: Session list }
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [Admin]
+      security: [{ BearerAuth: [] }]
+      summary: Query redacted security & audit logs (Admin only)
+      responses:
+        "200": { description: Audit logs }
+  /api/v1/admin/statistics:
+    get:
+      tags: [Admin]
+      security: [{ BearerAuth: [] }]
+      summary: Dashboard statistics & estimated free-tier quota status (Admin only)
+      responses:
+        "200": { description: Dashboard statistics }
+  /api/v1/admin/export:
+    post:
+      tags: [Admin]
+      security: [{ BearerAuth: [] }]
+      summary: Export JSON/CSV business backup (strictly excludes credentials/tokens/secrets)
+      responses:
+        "200": { description: Backup payload }
+  /api/v1/admin/import:
+    post:
+      tags: [Admin]
+      security: [{ BearerAuth: [] }]
+      summary: Validate preview (dryRun) or restore backup with conflict strategy
+      responses:
+        "200": { description: Preview or import summary }

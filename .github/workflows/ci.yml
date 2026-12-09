@@ -1,0 +1,57 @@
+name: CI — Quality, Security & Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript Type Check
+        run: pnpm typecheck
+
+      - name: ESLint
+        run: pnpm lint
+
+      - name: Unit & Integration Tests
+        run: pnpm test:unit && pnpm test:integration
+
+      - name: Firebase Security Rules Test (Emulator)
+        run: pnpm exec firebase emulators:exec --project demo-universal-cloud-backend --config firebase/firebase.json --only firestore "pnpm test"
+
+      - name: Build All Packages & Frontends
+        run: pnpm build
+
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+
+      - name: Secret Scan (Source & Build Artifacts)
+        run: pnpm scan:secrets && pnpm test:security
+
+      - name: Dependency Security Audit
+        run: pnpm audit --audit-level=high

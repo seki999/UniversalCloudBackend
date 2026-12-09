@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniversalBackendSDK — 原生单文件 HTML 接入示例</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 16px; }
+    .card { border: 1px solid #d1d5db; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    button { padding: 6px 12px; margin-right: 6px; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 10px; border-radius: 6px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>单文件 HTML 接入 UniversalBackendSDK 示例</h1>
+  <p>使用构建后的固定版本 IIFE 产物 <code>packages/sdk/dist/universal-backend-sdk.global.js</code>，无需构建工具即可接入任何 GitHub Pages 静态站点。</p>
+
+  <div class="card">
+    <h3>1. 两阶段登录</h3>
+    <input id="uid" placeholder="User ID (admin)" value="admin" />
+    <input id="pwd" type="password" placeholder="Password" />
+    <button id="btnLogin">登录</button>
+    <div id="otpBox" style="display:none; margin-top:10px;">
+      <input id="otp" placeholder="6位邮箱验证码" maxlength="6" />
+      <button id="btnVerify">验证</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>2. 隐藏 / 恢复 / 掌握知识点</h3>
+    <button id="btnHide">隐藏 Direct Connect</button>
+    <button id="btnRestore">恢复 Direct Connect</button>
+    <button id="btnMaster">标记 K8s Deployment 已掌握</button>
+  </div>
+
+  <pre id="out">准备就绪...</pre>
+
+  <!-- Pin exact release version in production (e.g. GitHub Release asset) -->
+  <script src="../../packages/sdk/dist/universal-backend-sdk.global.js"></script>
+  <script>
+    const out = document.getElementById("out");
+    const log = (v) => { out.textContent = typeof v === "string" ? v : JSON.stringify(v, null, 2); };
+
+    const backend = new window.UniversalBackendSDK({
+      appId: "demo-cloud-learning",
+      apiBaseUrl: "http://127.0.0.1:8787",
+      locale: "zh-CN",
+    });
+
+    let challengeId = "";
+
+    document.getElementById("btnLogin").onclick = async () => {
+      try {
+        const res = await backend.login({
+          identifier: document.getElementById("uid").value,
+          password: document.getElementById("pwd").value,
+        });
+        log(res);
+        if (res.status === "OTP_REQUIRED") {
+          challengeId = res.challengeId;
+          await backend.sendVerificationCode(challengeId);
+          document.getElementById("otpBox").style.display = "block";
+        }
+      } catch (e) { log(e.message); }
+    };
+
+    document.getElementById("btnVerify").onclick = async () => {
+      try {
+        const snap = await backend.verifyEmailCode({
+          challengeId,
+          code: document.getElementById("otp").value,
+          trustDevice: true,
+        });
+        log(snap);
+      } catch (e) { log(e.message); }
+    };
+
+    document.getElementById("btnHide").onclick = async () => {
+      log(await backend.hideItem({
+        itemId: "cloud:aws:network:direct-connect",
+        itemType: "KNOWLEDGE",
+        scope: "LOCAL",
+      }));
+    };
+
+    document.getElementById("btnRestore").onclick = async () => {
+      log(await backend.restoreItem({
+        itemId: "cloud:aws:network:direct-connect",
+      }));
+    };
+
+    document.getElementById("btnMaster").onclick = async () => {
+      log(await backend.markMastered({
+        itemId: "cloud:k8s:workload:deployment",
+        itemType: "KNOWLEDGE",
+      }));
+    };
+  </script>
+</body>
+</html>

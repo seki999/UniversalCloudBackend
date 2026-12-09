@@ -1,0 +1,34 @@
+name: Release UniversalBackendSDK
+
+on:
+  push:
+    tags:
+      - "sdk-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ucb/shared-types build && pnpm --filter @ucb/sdk build
+      - run: pnpm test:unit
+      - run: pnpm scan:secrets
+      - name: Publish GitHub Release with Pinned SDK Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            packages/sdk/dist/index.js
+            packages/sdk/dist/index.cjs
+            packages/sdk/dist/index.d.ts
+            packages/sdk/dist/universal-backend-sdk.global.js

@@ -1,0 +1,46 @@
+{
+  "name": "universal-cloud-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Universal, secure, zero-cost multi-application cloud backend platform",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @ucb/api dev",
+    "dev:admin": "pnpm --filter @ucb/admin-web dev",
+    "dev:auth": "pnpm --filter @ucb/auth-web dev",
+    "dev:demo": "pnpm --filter @ucb/demo-web dev",
+    "build": "pnpm --filter @ucb/shared-types build && pnpm --filter @ucb/validation build && pnpm --filter @ucb/auth-core build && pnpm --filter @ucb/mail-provider build && pnpm --filter @ucb/sdk build && pnpm --filter @ucb/ui-components build && pnpm --filter @ucb/api build && pnpm --filter @ucb/auth-web build && pnpm --filter @ucb/admin-web build && pnpm --filter @ucb/demo-web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:security": "vitest run tests/security",
+    "test:rules": "vitest run tests/security/firestore-rules.test.ts",
+    "test:e2e": "playwright test",
+    "emulators": "firebase emulators:start --config firebase/firebase.json",
+    "seed": "tsx scripts/seed/index.ts",
+    "bootstrap-admin": "tsx scripts/bootstrap-admin/index.ts",
+    "backup": "tsx scripts/backup/index.ts",
+    "restore": "tsx scripts/restore/index.ts",
+    "scan:secrets": "tsx scripts/security-scan.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "@playwright/test": "^1.51.1",
+    "@types/node": "^22.13.10",
+    "eslint": "^9.22.0",
+    "firebase": "^11.4.0",
+    "firebase-tools": "^13.34.0",
+    "globals": "^16.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.9"
+  }
+}

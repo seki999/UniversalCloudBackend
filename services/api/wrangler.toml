@@ -1,0 +1,35 @@
+name = "universal-cloud-backend-api"
+main = "src/worker.ts"
+compatibility_date = "2025-03-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Cloudflare Workers Free Plan: 100,000 requests/day, 0 JPY/month.
+# Configure secrets with `wrangler secret put <NAME>`:
+#   - GOOGLE_SERVICE_ACCOUNT_EMAIL
+#   - GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY
+#   - OTP_HMAC_SECRET
+#   - SESSION_SIGNING_SECRET
+#   - DEVICE_TOKEN_HMAC_SECRET
+#   - SSO_CODE_HMAC_SECRET
+#   - APPS_SCRIPT_WEBHOOK_URL
+#   - APPS_SCRIPT_SHARED_SECRET
+#   - FIREBASE_WEB_API_KEY
+
+[vars]
+APP_ENV = "production"
+DEFAULT_TIMEZONE = "Asia/Tokyo"
+DEFAULT_LOCALE = "zh-CN"
+DATA_STORE_DRIVER = "firestore"
+EMAIL_PROVIDER = "apps-script"
+FIREBASE_DATABASE_REGION = "asia-northeast1"
+OTP_TTL_SECONDS = "300"
+OTP_MAX_ATTEMPTS = "5"
+OTP_RESEND_COOLDOWN_SECONDS = "60"
+TRUSTED_DEVICE_TTL_DAYS = "30"
+SESSION_TTL_HOURS = "168"
+COOKIE_SECURE = "true"
+COOKIE_SAME_SITE = "None"
+QUOTA_MAX_DAILY_READS = "40000"
+QUOTA_MAX_DAILY_WRITES = "16000"
+QUOTA_MAX_DAILY_EMAILS = "80"
+QUOTA_MAX_DAILY_API_REQUESTS = "80000"

@@ -1,0 +1,121 @@
+rules_version = '2';
+
+// UniversalCloudBackend Firestore Security Rules
+//
+// SECURITY ARCHITECTURE:
+// All protected business data, authentication state, OTP challenges, trusted devices,
+// server-side sessions, learning records, and administrative collections MUST be accessed
+// exclusively through the trusted UniversalCloudBackend Serverless API (using verified
+// Service Account credentials).
+//
+// WHY DEFAULT-DENY FOR ALL CLIENT ACCESS?
+// 1. Firebase Auth ID tokens alone prove ONLY Stage 1 (password) authentication.
+//    They do NOT prove Stage 2 (Hotmail email OTP / 30-day trusted device) verification,
+//    nor do they validate per-device server-side Session revocation or per-app status.
+// 2. Denying all direct client Firestore reads/writes guarantees that NO client—even one
+//    holding a valid Firebase Auth token—can bypass two-stage MFA, session revocation,
+//    disabled-app checks, user/app isolation, or RBAC enforcement.
+// 3. The backend API enforces full authentication, MFA verification, session status,
+//    trusted device checks, RBAC, quota guards, and audit logging on every request.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Explicit default-deny for all collections and subcollections
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /{subcollection=**} {
+        allow read, write: if false;
+      }
+    }
+
+    match /applications/{appId} {
+      allow read, write: if false;
+    }
+
+    match /appMemberships/{membershipId} {
+      allow read, write: if false;
+    }
+
+    match /appGroups/{groupId} {
+      allow read, write: if false;
+    }
+
+    match /appPermissions/{permissionId} {
+      allow read, write: if false;
+    }
+
+    match /userSettings/{settingId} {
+      allow read, write: if false;
+    }
+
+    match /trustedDevices/{deviceId} {
+      allow read, write: if false;
+    }
+
+    match /sessions/{sessionId} {
+      allow read, write: if false;
+    }
+
+    match /loginChallenges/{challengeId} {
+      allow read, write: if false;
+    }
+
+    match /ssoCodes/{codeId} {
+      allow read, write: if false;
+    }
+
+    match /loginLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /knowledgeItems/{itemId} {
+      allow read, write: if false;
+    }
+
+    match /learningRecords/{recordId} {
+      allow read, write: if false;
+    }
+
+    match /sharedLearningRecords/{recordId} {
+      allow read, write: if false;
+    }
+
+    match /learningHistory/{historyId} {
+      allow read, write: if false;
+    }
+
+    match /appData/{docId} {
+      allow read, write: if false;
+    }
+
+    match /appSettings/{settingId} {
+      allow read, write: if false;
+    }
+
+    match /systemSettings/{settingId} {
+      allow read, write: if false;
+    }
+
+    match /rateLimits/{limitId} {
+      allow read, write: if false;
+    }
+
+    match /quotaUsage/{usageId} {
+      allow read, write: if false;
+    }
+
+    match /schemaVersions/{versionId} {
+      allow read, write: if false;
+    }
+
+    // Catch-all deny rule
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -30,8 +30,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm typecheck && pnpm lint && pnpm test:unit && pnpm test:integration
-
       - name: Build Shared Packages & SDK
         run: pnpm --filter @ucb/shared-types build && pnpm --filter @ucb/validation build && pnpm --filter @ucb/auth-core build && pnpm --filter @ucb/sdk build && pnpm --filter @ucb/ui-components build
 
@@ -45,6 +43,8 @@ jobs:
           VITE_BASE_PATH=./ pnpm --filter @ucb/admin-web build
           VITE_BASE_PATH=./ pnpm --filter @ucb/auth-web build
           VITE_BASE_PATH=./ pnpm --filter @ucb/demo-web build
+
+      - run: pnpm typecheck && pnpm lint && pnpm test:unit && pnpm test:integration
 
       - name: Assemble GitHub Pages Site (Admin + Auth + Demo + SDK + OpenAPI)
         run: |

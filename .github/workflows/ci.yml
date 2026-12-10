@@ -32,6 +32,10 @@ jobs:
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
+
+      - name: Build All Packages & Frontends
+        run: pnpm build
+
       - name: TypeScript Type Check
         run: pnpm typecheck
 
@@ -43,9 +47,6 @@ jobs:
 
       - name: Firebase Security Rules Test (Emulator)
         run: pnpm exec firebase emulators:exec --project demo-universal-cloud-backend --config firebase/firebase.json --only firestore "pnpm test"
-
-      - name: Build All Packages & Frontends
-        run: pnpm build
 
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e

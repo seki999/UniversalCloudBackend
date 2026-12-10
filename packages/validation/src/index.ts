@@ -163,7 +163,7 @@ export const createAppSchema = z.object({
     .default("#2563EB"),
   schemaVersion: z.number().int().min(1).default(1),
   groupIds: z.array(z.string().min(1).max(64)).max(20).default([]),
-  featureFlags: z.record(z.boolean()).default({}),
+  featureFlags: z.record(z.string(), z.boolean()).default({}),
   permissions: z.array(appPermissionSchema).optional(),
   isDemo: z.boolean().optional(),
 });
@@ -209,7 +209,7 @@ export const createRecordSchema = z.object({
   itemType: itemTypeSchema.default("CUSTOM"),
   title: z.string().trim().min(1).max(300),
   content: z
-    .union([z.string(), z.record(z.unknown())])
+    .union([z.string(), z.record(z.string(), z.unknown())])
     .default("")
     .refine(
       (val) => new TextEncoder().encode(typeof val === "string" ? val : JSON.stringify(val)).length <= MAX_CONTENT_BYTES,
@@ -218,7 +218,7 @@ export const createRecordSchema = z.object({
   language: z.string().trim().max(24).default("zh-CN"),
   category: z.string().trim().max(100).default("general"),
   tags: z.array(z.string().trim().min(1).max(64)).max(50).default([]),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   status: learningStatusSchema.default("NEW"),
   hidden: z.boolean().default(false),
   favorite: z.boolean().default(false),
@@ -304,11 +304,11 @@ export const importRequestSchema = z.object({
     scope: z.enum(["FULL", "APP", "USER", "LEARNING", "HIDDEN"]),
     checksumSha256: z.string().min(32).max(128).optional(),
     data: z.object({
-      applications: z.array(z.record(z.unknown())).optional(),
-      appGroups: z.array(z.record(z.unknown())).optional(),
-      records: z.array(z.record(z.unknown())).optional(),
-      sharedLearningProgress: z.array(z.record(z.unknown())).optional(),
-      userSettings: z.array(z.record(z.unknown())).optional(),
+      applications: z.array(z.record(z.string(), z.unknown())).optional(),
+      appGroups: z.array(z.record(z.string(), z.unknown())).optional(),
+      records: z.array(z.record(z.string(), z.unknown())).optional(),
+      sharedLearningProgress: z.array(z.record(z.string(), z.unknown())).optional(),
+      userSettings: z.array(z.record(z.string(), z.unknown())).optional(),
     }),
   }),
 });

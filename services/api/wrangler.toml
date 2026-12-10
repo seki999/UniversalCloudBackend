@@ -2,6 +2,7 @@ name = "universal-cloud-backend-api"
 main = "src/worker.ts"
 compatibility_date = "2025-03-01"
 compatibility_flags = ["nodejs_compat"]
+keep_vars = true
 
 # Cloudflare Workers Free Plan: 100,000 requests/day, 0 JPY/month.
 # Configure secrets with `wrangler secret put <NAME>`:
@@ -16,6 +17,7 @@ compatibility_flags = ["nodejs_compat"]
 #   - FIREBASE_WEB_API_KEY
 
 [vars]
+ALLOWED_CORS_ORIGINS = "https://seki999.github.io"
 APP_ENV = "production"
 DEFAULT_TIMEZONE = "Asia/Tokyo"
 DEFAULT_LOCALE = "zh-CN"

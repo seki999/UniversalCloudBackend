@@ -30,19 +30,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Build Shared Packages & SDK
-        run: pnpm --filter @ucb/shared-types build && pnpm --filter @ucb/validation build && pnpm --filter @ucb/auth-core build && pnpm --filter @ucb/sdk build && pnpm --filter @ucb/ui-components build
-
-      - name: Build Admin Web, Auth Web, Demo Web
+      - name: Build workspace for production Pages
         env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
-          VITE_AUTH_WEB_URL: ${{ vars.VITE_AUTH_WEB_URL }}
-          VITE_ADMIN_WEB_URL: ${{ vars.VITE_ADMIN_WEB_URL }}
-          VITE_DEMO_WEB_URL: ${{ vars.VITE_DEMO_WEB_URL }}
-        run: |
-          VITE_BASE_PATH=./ pnpm --filter @ucb/admin-web build
-          VITE_BASE_PATH=./ pnpm --filter @ucb/auth-web build
-          VITE_BASE_PATH=./ pnpm --filter @ucb/demo-web build
+          VITE_BASE_PATH: ./
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://universal-cloud-backend-api.kansihin.workers.dev' }}
+          VITE_AUTH_WEB_URL: ${{ vars.VITE_AUTH_WEB_URL || 'https://seki999.github.io/UniversalCloudBackend/auth/' }}
+          VITE_ADMIN_WEB_URL: ${{ vars.VITE_ADMIN_WEB_URL || 'https://seki999.github.io/UniversalCloudBackend/admin/' }}
+          VITE_DEMO_WEB_URL: ${{ vars.VITE_DEMO_WEB_URL || 'https://seki999.github.io/UniversalCloudBackend/demo/' }}
+        run: pnpm build
 
       - run: pnpm typecheck && pnpm lint && pnpm test:unit && pnpm test:integration
 

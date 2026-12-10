@@ -207,14 +207,17 @@ export class FirestoreRestDataStore implements DataStore {
       const doc = await this.getDocument(path);
       const { result, updated } = await update(doc ? decodeDoc<T>(doc) : null);
       if (!updated) return result;
-      if (!doc?.updateTime) throw new Error("Missing Firestore document update time");
+      if (!doc?.name || !doc.updateTime) throw new Error("Missing Firestore document name or update time");
 
-      const url = new URL(this.baseUrl + "/" + path);
-      url.searchParams.set("currentDocument.updateTime", doc.updateTime);
-      const res = await this.fetchFn(url.toString(), {
-        method: "PATCH",
+      const res = await this.fetchFn(this.baseUrl + ":commit", {
+        method: "POST",
         headers: { Authorization: await this.getAuthHeader(), "Content-Type": "application/json" },
-        body: JSON.stringify(encodeDoc(updated)),
+        body: JSON.stringify({
+          writes: [{
+            update: { ...encodeDoc(updated), name: doc.name },
+            currentDocument: { updateTime: doc.updateTime },
+          }],
+        }),
       });
       if (res.ok) return result;
       const failure = (await res.json().catch(() => null)) as { error?: { status?: string } } | null;

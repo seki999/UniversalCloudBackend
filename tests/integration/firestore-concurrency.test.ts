@@ -5,6 +5,7 @@ it("rejects a second SSO code redemption when another Worker updates Firestore f
   const originalTime = "2026-12-10T00:00:00.000001Z";
   const usedAt = "2026-12-10T00:00:10.000Z";
   const document = {
+    name: "projects/demo-universal-cloud-backend/databases/(default)/documents/ssoCodes/test-code",
     updateTime: originalTime,
     fields: {
       usedAt: { nullValue: null },
@@ -27,8 +28,11 @@ it("rejects a second SSO code redemption when another Worker updates Firestore f
   await expect(store.consumeSsoCode("test-code", usedAt)).resolves.toBeNull();
   expect(fetchImpl).toHaveBeenCalledTimes(3);
   const [url, options] = fetchImpl.mock.calls[1];
-  expect(new URL(String(url)).searchParams.get("currentDocument.updateTime")).toBe(originalTime);
-  expect(options?.method).toBe("PATCH");
+  expect(String(url)).toMatch(/documents:commit$/);
+  expect(options?.method).toBe("POST");
+  expect(JSON.parse(String(options?.body)).writes).toMatchObject([
+    { currentDocument: { updateTime: originalTime }, update: { name: document.name } },
+  ]);
 });
 
 it("cannot restore a revoked session using a stale refresh request", async () => {

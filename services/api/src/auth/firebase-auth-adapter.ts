@@ -32,7 +32,7 @@ export class FirebaseRestAuthAdapter implements IdentityAuthAdapter {
       fetchImpl?: typeof fetch;
     }
   ) {
-    this.fetchFn = config.fetchImpl ?? fetch;
+    this.fetchFn = config.fetchImpl ?? ((...args) => fetch(...args));
     this.baseUrl = config.emulatorHost
       ? `http://${config.emulatorHost}/identitytoolkit.googleapis.com/v1`
       : "https://identitytoolkit.googleapis.com/v1";

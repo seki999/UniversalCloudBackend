@@ -136,7 +136,7 @@ export class FirestoreRestDataStore implements DataStore {
   private cachedAccessToken: { token: string; expiresAtMs: number } | null = null;
 
   constructor(private readonly cfg: FirestoreRestConfig) {
-    this.fetchFn = cfg.fetchImpl ?? fetch;
+    this.fetchFn = cfg.fetchImpl ?? ((...args) => fetch(...args));
     if (cfg.emulatorHost) {
       this.baseUrl = `http://${cfg.emulatorHost}/v1/projects/${cfg.projectId}/databases/(default)/documents`;
     } else {
